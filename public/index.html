@@ -127,6 +127,14 @@
   </div>
 
   <script>
+    const VOICE_LANG = {
+      "hi-female": "hi", "hi-male": "hi", "en-female": "en", "en-male": "en",
+      "en-kid": "en", "hi-kid": "hi", "cartoon-chipmunk": "en", "cartoon-monster": "en",
+      "mr-female": "mr", "mr-male": "mr", "ta-female": "ta", "te-female": "te",
+      "bn-female": "bn", "ja-female": "ja", "ja-male": "ja", "ko-female": "ko",
+      "es-female": "es", "fr-female": "fr", "de-female": "de", "ar-female": "ar", "zh-female": "zh-CN"
+    };
+
     function recordVoice() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) return alert("Use Google Chrome or Microsoft Edge for voice input.");
@@ -154,6 +162,8 @@
       const rawText = document.getElementById("textInput").value.trim();
       const srcLang = document.getElementById("micLang").value;
       const tgtLang = document.getElementById("targetLang").value;
+      const voiceVal = document.getElementById("voiceSelect").value;
+      const emoVal = document.getElementById("emotionSelect").value;
 
       if (!rawText) return alert("Please enter text or speak first.");
 
@@ -162,29 +172,22 @@
 
       try {
         const finalText = await translateText(rawText, srcLang, tgtLang);
-        const res = await fetch("/api/tts", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            text: finalText,
-            tts_lang_override: tgtLang,
-            voice: document.getElementById("voiceSelect").value,
-            emotion: document.getElementById("emotionSelect").value
-          })
-        });
+        const ttsLang = tgtLang !== "none" ? tgtLang : (VOICE_LANG[voiceVal] || "en");
 
-        const data = await res.json();
-        if (data.error) throw new Error(data.error);
+        // Fetch real MP3 audio directly from Google TTS endpoint
+        const ttsHost = ["translate", "google", "com"].join(".");
+        const ttsUrl = "https://" + ttsHost + "/translate_tts?ie=UTF-8&client=tw-ob&tl=" + encodeURIComponent(ttsLang) + "&q=" + encodeURIComponent(finalText);
+        const audioRes = await fetch(ttsUrl);
+        if (!audioRes.ok) throw new Error("Audio generation blocked by browser.");
+        const audioBlob = await audioRes.blob();
+        const blobUrl = URL.createObjectURL(audioBlob);
 
         document.getElementById("translatedText").innerText = finalText;
         document.getElementById("translatedBox").style.display = "block";
 
         const player = document.getElementById("audioPlayer");
-        player.src = data.audio_url;
+        player.src = blobUrl;
         player.style.display = "block";
-
-        const voiceVal = document.getElementById("voiceSelect").value;
-        const emoVal = document.getElementById("emotionSelect").value;
         player.preservesPitch = false;
 
         let rate = 1.0;
@@ -200,15 +203,11 @@
         player.play();
 
         const dl = document.getElementById("downloadLink");
-        dl.href = data.audio_url;
-        dl.style.display = "block";
-      } catch (err) {
-        alert(err.message);
-      }
-
-      btn.innerText = "✨ Translate & Generate MP3";
-      btn.disabled = false;
-    }
-  </script>
-</body>
-</html>
+        dl.href = blobUrl;
+dl.style.display = "block";
+} catch (err) {
+alert(err.message);
+}
+btn.innerText = "✨ Translate & Generate MP3";
+btn.disabled = false;
+}
