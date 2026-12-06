@@ -156,30 +156,40 @@
       try {
         const finalText = await translateText(rawText, srcLang, tgtLang);
         const ttsLang = tgtLang !== "none" ? tgtLang : (VOICE_LANG[voiceVal] || "en");
-        const ttsHost = ["translate", "google", "com"].join(".");
-        const ttsUrl = "https://" + ttsHost + "/translate_tts?ie=UTF-8&client=tw-ob&tl=" + encodeURIComponent(ttsLang) + "&q=" + encodeURIComponent(finalText);
-        const audioRes = await fetch(ttsUrl);
-        if (!audioRes.ok) throw new Error("Audio fetch blocked by browser.");
-        const audioBlob = await audioRes.blob();
-        const blobUrl = URL.createObjectURL(audioBlob);
+
+        const response = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: finalText, lang: ttsLang })
+        });
+        const data = await response.json();
+        if (data.error) throw new Error(data.error);
+
         document.getElementById("translatedText").innerText = finalText;
         document.getElementById("translatedBox").style.display = "block";
+
         const player = document.getElementById("audioPlayer");
-        player.src = blobUrl;
+        player.src = data.audio_url;
         player.style.display = "block";
         player.preservesPitch = false;
+
         let rate = 1.0;
         if (voiceVal.includes("male")) rate = 0.85;
         else if (voiceVal.includes("kid")) rate = 1.25;
         else if (voiceVal === "cartoon-chipmunk") rate = 1.45;
         else if (voiceVal === "cartoon-monster") rate = 0.72;
+
         if (emoVal === "happy" || emoVal === "angry") rate += 0.1;
         else if (emoVal === "sad" || emoVal === "calm") rate -= 0.08;
+
         player.playbackRate = rate;
         player.play();
+
         const dl = document.getElementById("downloadLink");
-        dl.href = blobUrl;
+        dl.href = data.audio_url;
         dl.style.display = "block";
+      } catch (err) {
+        alert(err.message);
       } catch (err) {
         alert(err.message);
       }
