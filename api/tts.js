@@ -1,7 +1,8 @@
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   try {
-    const { text, lang } = req.body;
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+    const { text, lang } = body;
     if (!text) return res.status(400).json({ error: 'Text is required' });
 
     const host = ['translate', 'google', 'com'].join('.');
@@ -19,4 +20,4 @@ export default async function handler(req, res) {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
-}
+};
