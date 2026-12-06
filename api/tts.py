@@ -1,0 +1,48 @@
+import base64
+import io
+from flask import Flask, request, jsonify
+from gtts import gTTS
+
+app = Flask(__name__)
+
+VOICE_LANG_MAP = {
+    "hi-female": "hi", "hi-male": "hi",
+    "en-female": "en", "en-male": "en",
+    "en-kid": "en", "hi-kid": "hi",
+    "cartoon-chipmunk": "en", "cartoon-monster": "en",
+    "mr-female": "mr", "mr-male": "mr",
+    "ta-female": "ta", "te-female": "te",
+    "bn-female": "bn", "ja-female": "ja",
+    "ja-male": "ja", "ko-female": "ko",
+    "es-female": "es", "fr-female": "fr",
+    "de-female": "de", "ar-female": "ar",
+    "zh-female": "zh-CN"
+}
+
+@app.route("/", defaults={"path": ""}, methods=["POST"])
+@app.route("/<path:path>", methods=["POST"])
+def generate_tts(path):
+    try:
+        data = request.get_json(force=True)
+        text = data.get("text", "").strip()
+        override_lang = data.get("tts_lang_override", "none")
+        voice_key = data.get("voice", "en-female")
+        emotion_key = data.get("emotion", "neutral")
+
+        if not text:
+            return jsonify({"error": "Please enter text or speak first."}), 400
+
+        tts_lang = override_lang if override_lang != "none" else VOICE_LANG_MAP.get(voice_key, "en")
+        is_slow = emotion_key in ["sad", "calm", "dramatic"]
+
+        tts = gTTS(text=text, lang=tts_lang, slow=is_slow)
+        audio_stream = io.BytesIO()
+        tts.write_to_fp(audio_stream)
+        audio_b64 = base64.b64encode(audio_stream.getvalue()).decode("utf-8")
+
+        return jsonify({
+            "translated_text": text,
+            "audio_url": f"data:audio/mp3;base64,{audio_b64}"
+        })
+    except Exception as e:
+        return jsonify({"error": f"Server Error: {str(e)}"}), 500
